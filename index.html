@@ -3,92 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Helfereinsatz Monitor</title>
+    <title>Helfereinsatz - Event Liste</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; background-color: #f9f9f9; }
-        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px; background-color: #f4f7f6; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
         table { border-collapse: collapse; width: 100%; margin-top: 20px; }
-        th, td { border: 1px solid #eee; padding: 12px; text-align: left; }
-        th { background-color: #007bff; color: white; }
-        button { background-color: #28a745; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 16px; }
-        button:hover { background-color: #218838; }
-        .error { color: #d9534f; background: #fdf7f7; border: 1px solid #d9534f; padding: 10px; margin-top: 20px; border-radius: 4px; display: none; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #0056b3; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        button { background-color: #007bff; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        button:hover { background-color: #0056b3; }
+        .error { color: #721c24; background: #f8d7da; border: 1px solid #f5c6cb; padding: 15px; border-radius: 6px; margin-top: 20px; display: none; white-space: pre-wrap; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2>Helfereinsatz Daten abrufen</h2>
-    <p>Klicke auf den Button, um die aktuelle Helferliste zu laden.</p>
+    <h1>Aktuelle Events</h1>
+    <p>Verein: MCC Frankenbach e.V.</p>
     
-    <button id="fetchBtn">Daten jetzt laden</button>
+    <button onclick="loadEvents()">Events jetzt laden</button>
 
     <div id="errorBox" class="error"></div>
 
-    <table id="helperTable" style="display:none;">
+    <table id="eventTable" style="display:none;">
         <thead>
             <tr>
-                <th>Vorname</th>
-                <th>Nachname</th>
+                <th>Event Name</th>
+                <th>Datum</th>
             </tr>
         </thead>
-        <tbody id="tableBody"></tbody>
+        <tbody id="eventBody"></tbody>
     </table>
 </div>
 
 <script>
-    document.getElementById('fetchBtn').addEventListener('click', async () => {
-        const apiKey = 'DEIN_ECHTER_API_KEY'; // <-- Hier deinen Key eintragen
-        const url = 'https://api.helfereinsatz.ch/v1/mcc-frankenbach-e.v/helpers/1';
-        
-        const errorBox = document.getElementById('errorBox');
-        const table = document.getElementById('helperTable');
-        const tbody = document.getElementById('tableBody');
+async function loadEvents() {
+    // Dein eingefügter API-Key
+    const apiKey = '44:37hczphwtxycgkwskwoc4ko4gogwwcsk0gkgcogo48wkowwo8o'; 
+    
+    // Die URL für die Events (Seite 1)
+    const url = 'https://api.helfereinsatz.ch/v1/mcc-frankenbach-e.v/events/1';
 
-        // Reset
-        errorBox.style.display = 'none';
-        table.style.display = 'none';
-        tbody.innerHTML = '';
+    const table = document.getElementById('eventTable');
+    const tbody = document.getElementById('eventBody');
+    const errorBox = document.getElementById('errorBox');
 
-        try {
-            const response = await fetch(url, {
-                method: 'GET',
-                mode: 'cors', // Erzwingt den CORS-Modus
-                headers: {
-                    'X-API-KEY': apiKey,
-                    'Accept': 'application/json'
-                }
-            });
+    errorBox.style.display = 'none';
+    tbody.innerHTML = '';
 
-            if (!response.ok) {
-                throw new Error(`Server-Antwort: ${response.status} ${response.statusText}`);
+    try {
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+                'X-API-KEY': apiKey,
+                'Accept': 'application/json'
             }
+        });
 
-            const result = await response.json();
-            
-            // Falls die Daten in einem "data" Feld liegen:
-            const helpers = result.data || result; 
-
-            if (helpers.length === 0) {
-                errorBox.innerText = "Keine Daten gefunden.";
-                errorBox.style.display = 'block';
-                return;
-            }
-
-            helpers.forEach(h => {
-                const row = `<tr><td>${h.firstname || ''}</td><td>${h.lastname || ''}</td></tr>`;
-                tbody.innerHTML += row;
-            });
-
-            table.style.display = 'table';
-
-        } catch (err) {
-            console.error("Fetch-Fehler:", err);
-            errorBox.innerText = "Verbindung fehlgeschlagen: " + err.message + 
-                                 "\n\nHinweis: Wenn du die Datei lokal öffnest, blockiert der Browser die Anfrage (CORS).";
-            errorBox.style.display = 'block';
+        if (!response.ok) {
+            throw new Error(`Fehler ${response.status}: ${response.statusText}\nPrüfe ob der Vereinsname oder Key korrekt sind.`);
         }
-    });
+
+        const result = await response.json();
+        
+        // Daten auslesen (Die API sendet die Liste oft im Feld "data")
+        const events = result.data || result; 
+
+        if (!Array.isArray(events) || events.length === 0) {
+            throw new Error("Keine Events gefunden.");
+        }
+
+        events.forEach(event => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong>${event.name || 'Unbekannt'}</strong></td>
+                <td>${event.date || 'Kein Datum'}</td>
+            `;
+            tbody.appendChild(row);
+        });
+
+        table.style.display = 'table';
+
+    } catch (err) {
+        console.error("Details:", err);
+        errorBox.innerText = err.message + "\n\nWichtig: Falls ein CORS-Fehler kommt, muss die Seite über GitHub Pages laufen!";
+        errorBox.style.display = 'block';
+    }
+}
 </script>
 
 </body>
